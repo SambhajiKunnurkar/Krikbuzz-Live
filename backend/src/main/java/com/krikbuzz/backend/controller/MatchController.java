@@ -4,6 +4,7 @@ import com.krikbuzz.backend.model.Ball;
 import com.krikbuzz.backend.model.Match;
 import com.krikbuzz.backend.repository.BallRepository;
 import com.krikbuzz.backend.repository.MatchRepository;
+import com.krikbuzz.backend.service.BallSimulatorService;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ public class MatchController {
 
     private final MatchRepository matchRepository;
     private final BallRepository ballRepository;
+    private final BallSimulatorService ballSimulatorService;
 
     @GetMapping
     public List<Map<String,Object>> getMatches() {
@@ -39,6 +41,12 @@ public class MatchController {
     ) {
         List<Ball> balls = ballRepository.findByMatchIdAndSeqGreaterThanOrderBySeqAsc(id, since);
         return Map.of("balls", balls);
+    }
+
+    @PostMapping("/{id}/simulate")
+    public ResponseEntity<Ball> simulateBall(@PathVariable String id) {
+        Ball ball = ballSimulatorService.simulateNextBall(id);
+        return ResponseEntity.ok(ball);
     }
 
     private Map<String, Object> toMatchResponse(Match match) {
