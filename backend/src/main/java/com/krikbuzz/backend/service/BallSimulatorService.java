@@ -4,6 +4,7 @@ import com.krikbuzz.backend.model.Ball;
 import com.krikbuzz.backend.model.Match;
 import com.krikbuzz.backend.repository.BallRepository;
 import com.krikbuzz.backend.repository.MatchRepository;
+import com.krikbuzz.backend.websocket.MatchWebSocketHandler;
 import java.time.Instant;
 import java.util.List;
 import java.util.Random;
@@ -24,6 +25,7 @@ public class BallSimulatorService {
 
     private final MatchRepository matchRepository;
     private final BallRepository ballRepository;
+    private final MatchWebSocketHandler webSocketHandler;
     private final Random random = new Random();
 
     private static final List<String> BATTERS = List.of(
@@ -122,6 +124,8 @@ public class BallSimulatorService {
         match.setLastSeq(nextSeq);
         match.setUpdatedAt(Instant.now());
         matchRepository.save(match);
+
+        webSocketHandler.broadcastBall(savedBall);
 
         log.info("Match {} | seq={} | {}.{} | {} runs{}", matchId, nextSeq, overNumber,
             ball.getBallInOver(), runsScored + extras, wicket ? " WICKET!" : "");
