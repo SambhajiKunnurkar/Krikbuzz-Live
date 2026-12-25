@@ -26,6 +26,7 @@ public class BallSimulatorService {
     private final MatchRepository matchRepository;
     private final BallRepository ballRepository;
     private final MatchWebSocketHandler webSocketHandler;
+    private final PredictionScoringService scoringService;
     private final Random random = new Random();
 
     private static final List<String> BATTERS = List.of(
@@ -126,6 +127,10 @@ public class BallSimulatorService {
         matchRepository.save(match);
 
         webSocketHandler.broadcastBall(savedBall);
+
+        if (legal && match.getLegalBalls() % 6 == 0) {
+            scoringService.scoreOver(matchId, match.getCurrentInnings(), overNumber);
+        }
 
         log.info("Match {} | seq={} | {}.{} | {} runs{}", matchId, nextSeq, overNumber,
             ball.getBallInOver(), runsScored + extras, wicket ? " WICKET!" : "");
