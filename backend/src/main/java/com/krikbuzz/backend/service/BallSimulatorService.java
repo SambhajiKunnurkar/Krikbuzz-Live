@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Service
@@ -51,6 +53,7 @@ public class BallSimulatorService {
 
         if (match.getWickets() >= MAX_WICKETS || match.getLegalBalls() >= MAX_OVERS * 6) {
             ballRepository.deleteByMatchId(matchId);
+            ballRepository.flush();
             match.setCurrentInnings(1);
             match.setTotalRuns(0);
             match.setWickets(0);
@@ -128,7 +131,13 @@ public class BallSimulatorService {
         matchRepository.save(match);
 
         webSocketHandler.broadcastBall(savedBall);
-        commentaryService.generateAndBroadcast(savedBall);
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                commentaryService.generateAndBroadcast(savedBall);
+            }
+        });
 
         if (legal && match.getLegalBalls() % 6 == 0) {
             scoringService.scoreOver(matchId, match.getCurrentInnings(), overNumber);

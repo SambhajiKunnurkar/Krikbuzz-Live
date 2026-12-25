@@ -62,8 +62,7 @@ public class ChatController {
 
         String text = req.text().trim();
         if (moderationService.isAbusive(text)) {
-            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
-                .body(Map.of("error", "Message flagged by moderation"));
+return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)                .body(Map.of("error", "Message flagged by moderation"));
         }
 
         User user = userRepository.findById(userId).orElse(null);
