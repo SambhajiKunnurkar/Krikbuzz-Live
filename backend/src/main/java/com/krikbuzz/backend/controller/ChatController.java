@@ -4,6 +4,7 @@ import com.krikbuzz.backend.model.ChatMessage;
 import com.krikbuzz.backend.model.User;
 import com.krikbuzz.backend.repository.ChatMessageRepository;
 import com.krikbuzz.backend.repository.UserRepository;
+import com.krikbuzz.backend.service.GeminiModerationService;
 import com.krikbuzz.backend.websocket.MatchWebSocketHandler;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -32,6 +33,7 @@ public class ChatController {
     private final ChatMessageRepository chatMessageRepository;
     private final UserRepository userRepository;
     private final MatchWebSocketHandler webSocketHandler;
+    private final GeminiModerationService moderationService;
     private final Map<Long, Deque<Long>> userMessageTimestamps = new ConcurrentHashMap<>();
 
     public record ChatRequest(
@@ -58,6 +60,12 @@ public class ChatController {
                 .body(Map.of("error", "Rate limit exceeded: max 5 messages per 10 seconds"));
         }
 
+        String text = req.text().trim();
+        if (moderationService.isAbusive(text)) {
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(Map.of("error", "Message flagged by moderation"));
+        }
+
         User user = userRepository.findById(userId).orElse(null);
         String userName = user != null ? user.getName() : "Fan #" + userId;
 
@@ -65,7 +73,7 @@ public class ChatController {
             .matchId(id)
             .userId(userId)
             .userName(userName)
-            .text(req.text().trim())
+            .text(text)
             .createdAt(Instant.now())
             .build();
 
