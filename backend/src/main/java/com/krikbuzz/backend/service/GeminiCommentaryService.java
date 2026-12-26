@@ -26,7 +26,7 @@ public class GeminiCommentaryService {
     private final String apiKey;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(4))
+        .connectTimeout(Duration.ofSeconds(8))
         .build();
 
     public GeminiCommentaryService(
@@ -82,12 +82,14 @@ public class GeminiCommentaryService {
             HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(6))
+                .timeout(Duration.ofSeconds(10))
                 .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                 .build();
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
+                log.warn("Gemini commentary returned HTTP {} for seq={}: {}",
+                    response.statusCode(), ball.getSeq(), response.body());
                 return buildFallback(ball);
             }
 
@@ -104,17 +106,78 @@ public class GeminiCommentaryService {
     }
 
     private String buildFallback(Ball ball) {
+        String batter = ball.getBatter();
+        String bowler = ball.getBowler();
+        int idx = Math.abs(ball.getSeq());
+
         if (Boolean.TRUE.equals(ball.getWicket())) {
-            return String.format("OUT! %s removes %s (%s)!", ball.getBowler(), ball.getBatter(), ball.getWicketType());
+            List<String> lines = List.of(
+                String.format("OUT! %s strikes and sends %s packing (%s)!", bowler, batter, ball.getWicketType()),
+                String.format("Huge breakthrough! %s gets the better of %s — %s!", bowler, batter, ball.getWicketType()),
+                String.format("Gone! %s walks back after a sharp %s dismissal off %s.", batter, ball.getWicketType(), bowler),
+                String.format("The crowd erupts as %s dismisses %s (%s)!", bowler, batter, ball.getWicketType())
+            );
+            return lines.get(idx % lines.size());
         }
+
         if (!Boolean.TRUE.equals(ball.getLegal())) {
-            return String.format("%s strays off line — %s called.", ball.getBowler(), ball.getExtraType());
+            List<String> lines = List.of(
+                String.format("%s loses line and length — %s signaled by the umpire.", bowler, ball.getExtraType()),
+                String.format("Bonus run! %s bowls a %s, extra delivery coming up.", bowler, ball.getExtraType()),
+                String.format("Umpire stretches the arms — %s off %s.", ball.getExtraType(), bowler),
+                String.format("Wayward from %s, called %s.", bowler, ball.getExtraType())
+            );
+            return lines.get(idx % lines.size());
         }
+
         return switch (ball.getRunsScored()) {
-            case 0 -> String.format("Dot ball from %s, %s defends solidly.", ball.getBowler(), ball.getBatter());
-            case 4 -> String.format("FOUR! %s cracks %s through the gap.", ball.getBatter(), ball.getBowler());
-            case 6 -> String.format("SIX! %s launches %s deep into the stands!", ball.getBatter(), ball.getBowler());
-            default -> String.format("%s pushes %s for %d run(s).", ball.getBatter(), ball.getBowler(), ball.getRunsScored());
+            case 0 -> {
+                List<String> lines = List.of(
+                    String.format("Dot ball from %s, %s defends with soft hands.", bowler, batter),
+                    String.format("Tight line by %s, no room for %s to score.", bowler, batter),
+                    String.format("%s plays it straight back to %s — no run.", batter, bowler),
+                    String.format("Good carry, beaten outside off! %s keeps %s quiet.", bowler, batter),
+                    String.format("Solid forward press from %s, finds the fielder at cover.", batter)
+                );
+                yield lines.get(idx % lines.size());
+            }
+            case 1 -> {
+                List<String> lines = List.of(
+                    String.format("%s nudges %s into the gap for a quick single.", batter, bowler),
+                    String.format("Easy rotation of strike as %s pushes %s to long-on.", batter, bowler),
+                    String.format("Smart cricket from %s, tucks it square for one.", batter),
+                    String.format("%s works %s off the pads for a single.", batter, bowler)
+                );
+                yield lines.get(idx % lines.size());
+            }
+            case 2 -> {
+                List<String> lines = List.of(
+                    String.format("Great running! %s threads %s past point for a couple.", batter, bowler),
+                    String.format("%s pierces the infield and sprints back for two.", batter),
+                    String.format("Driven firmly into the deep off %s — they'll take two.", bowler),
+                    String.format("Good placement by %s, hustles back for the second run.", batter)
+                );
+                yield lines.get(idx % lines.size());
+            }
+            case 4 -> {
+                List<String> lines = List.of(
+                    String.format("FOUR! %s cracks %s screaming through the covers.", batter, bowler),
+                    String.format("Crisp timing! %s finds the boundary ropes off %s.", batter, bowler),
+                    String.format("Shot! %s punishes %s with a textbook drive for four.", batter, bowler),
+                    String.format("Raced away to the fence! Classy boundary from %s.", batter)
+                );
+                yield lines.get(idx % lines.size());
+            }
+            case 6 -> {
+                List<String> lines = List.of(
+                    String.format("SIX! %s launches %s deep into the second tier!", batter, bowler),
+                    String.format("Massive hit! %s clears the ropes comfortably off %s.", batter, bowler),
+                    String.format("That's gone miles! %s deposits %s into the stands!", batter, bowler),
+                    String.format("Pure power from %s — dispatched over long-on for six!", batter)
+                );
+                yield lines.get(idx % lines.size());
+            }
+            default -> String.format("%s takes %d run(s) off %s.", batter, ball.getRunsScored(), bowler);
         };
     }
 }
