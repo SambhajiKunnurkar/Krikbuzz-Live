@@ -2,23 +2,14 @@ import { useMemo } from 'react';
 import { User, Flame } from 'lucide-react';
 
 export default function BatterStatsBar({ balls }) {
-  const { batterStats, bowlerStats } = useMemo(() => {
+  const { striker, nonStriker, bowlerStats } = useMemo(() => {
     if (!balls || balls.length === 0) {
-      return { batterStats: null, bowlerStats: null };
+      return { striker: null, nonStriker: null, bowlerStats: null };
     }
 
+    const batterMap = {};
     const lastBall = balls[balls.length - 1];
-    const currentBatterName = lastBall.batter;
     const currentBowlerName = lastBall.bowler;
-
-    const batter = {
-      name: currentBatterName,
-      runs: 0,
-      balls: 0,
-      fours: 0,
-      sixes: 0,
-      out: false,
-    };
 
     const bowler = {
       name: currentBowlerName,
@@ -28,12 +19,25 @@ export default function BatterStatsBar({ balls }) {
     };
 
     for (const b of balls) {
-      if (b.batter === currentBatterName) {
-        batter.runs += b.runsScored || 0;
-        if (b.legal) batter.balls += 1;
-        if (b.runsScored === 4) batter.fours += 1;
-        if (b.runsScored === 6) batter.sixes += 1;
-        if (b.wicket) batter.out = true;
+      if (b.batter) {
+        if (!batterMap[b.batter]) {
+          batterMap[b.batter] = {
+            name: b.batter,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            out: false,
+            lastSeq: 0,
+          };
+        }
+        const s = batterMap[b.batter];
+        s.runs += b.runsScored || 0;
+        if (b.legal) s.balls += 1;
+        if (b.runsScored === 4) s.fours += 1;
+        if (b.runsScored === 6) s.sixes += 1;
+        if (b.wicket) s.out = true;
+        s.lastSeq = b.seq;
       }
 
       if (b.bowler === currentBowlerName) {
@@ -43,15 +47,26 @@ export default function BatterStatsBar({ balls }) {
       }
     }
 
-    return { batterStats: batter, bowlerStats: bowler };
+    const notOutBatters = Object.values(batterMap)
+      .filter((b) => !b.out)
+      .sort((a, b) => b.lastSeq - a.lastSeq);
+
+    const activeStriker = notOutBatters.find((b) => b.name === lastBall.batter) || notOutBatters[0] || batterMap[lastBall.batter];
+    const activeNonStriker = notOutBatters.find((b) => b.name !== activeStriker?.name) || null;
+
+    return {
+      striker: activeStriker,
+      nonStriker: activeNonStriker,
+      bowlerStats: bowler,
+    };
   }, [balls]);
 
-  if (!batterStats || !bowlerStats) return null;
+  if (!striker || !bowlerStats) return null;
 
-  const strikeRate =
-    batterStats.balls > 0
-      ? ((batterStats.runs / batterStats.balls) * 100).toFixed(1)
-      : '0.0';
+  const battersAtCrease = [
+    { ...striker, onStrike: true },
+    ...(nonStriker ? [{ ...nonStriker, onStrike: false }] : []),
+  ];
 
   const overs = `${Math.floor(bowlerStats.legalBalls / 6)}.${bowlerStats.legalBalls % 6}`;
   const economy =
@@ -65,43 +80,57 @@ export default function BatterStatsBar({ balls }) {
         <div className="mb-3 flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
             <User className="h-3.5 w-3.5 text-volt" />
-            On Strike
+            At the Crease
           </span>
           <span className="rounded-md border border-volt/30 bg-volt/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-volt">
             BATTING
           </span>
         </div>
 
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="font-display text-lg font-bold text-white">
-              {batterStats.name}
-              {!batterStats.out && <span className="ml-1 text-volt">*</span>}
-            </p>
-            <p className="mt-0.5 font-mono text-xs text-zinc-400 tabular-nums">
-              SR {strikeRate}
-            </p>
-          </div>
+        <div className="divide-y divide-pitch-border/60">
+          {battersAtCrease.map((batter) => {
+            const sr =
+              batter.balls > 0
+                ? ((batter.runs / batter.balls) * 100).toFixed(1)
+                : '0.0';
 
-          <div className="flex items-baseline gap-4 font-mono">
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">Runs</p>
-              <p className="font-display text-2xl font-bold text-white tabular-nums">
-                {batterStats.runs}
-                <span className="ml-1 text-sm font-normal text-zinc-400">
-                  ({batterStats.balls})
-                </span>
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">4s</p>
-              <p className="text-sm font-bold text-outfield tabular-nums">{batterStats.fours}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">6s</p>
-              <p className="text-sm font-bold text-terracotta tabular-nums">{batterStats.sixes}</p>
-            </div>
-          </div>
+            return (
+              <div
+                key={batter.name}
+                className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0"
+              >
+                <div>
+                  <p className="font-display text-base font-bold text-white">
+                    {batter.name}
+                    {batter.onStrike && <span className="ml-1 text-volt">*</span>}
+                  </p>
+                  <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                    {batter.onStrike ? 'On Strike' : 'Non-Striker'} · SR {sr}
+                  </p>
+                </div>
+
+                <div className="flex items-baseline gap-4 font-mono">
+                  <div className="text-right">
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">Runs</p>
+                    <p className="font-display text-xl font-bold text-white tabular-nums">
+                      {batter.runs}
+                      <span className="ml-1 text-xs font-normal text-zinc-400">
+                        ({batter.balls})
+                      </span>
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">4s</p>
+                    <p className="text-xs font-bold text-outfield tabular-nums">{batter.fours}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] uppercase tracking-wider text-zinc-500">6s</p>
+                    <p className="text-xs font-bold text-terracotta tabular-nums">{batter.sixes}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
