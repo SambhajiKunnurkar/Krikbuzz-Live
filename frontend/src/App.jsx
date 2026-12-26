@@ -4,6 +4,7 @@ import { Zap, LogOut, User, PlayCircle, Activity, MessageSquare, Sparkles, Targe
 import { useMatchStream } from './hooks/useMatchStream';
 import { apiRequest } from './lib/api';
 import ScoreboardHero from './components/ScoreboardHero';
+import BatterStatsBar from './components/BatterStatsBar';
 import BallFeed from './components/BallFeed';
 import PredictionsPanel from './components/PredictionsPanel';
 import ChatPanel from './components/ChatPanel';
@@ -44,7 +45,6 @@ export default function App() {
     try {
       await apiRequest(`/api/matches/${matchId}/simulate`, { method: 'POST' });
     } catch {
-      // handled silently if non-admin
     } finally {
       setSimulating(false);
     }
@@ -111,13 +111,13 @@ export default function App() {
           <div className="flex h-64 flex-col items-center justify-center rounded-3xl border border-pitch-border bg-pitch-surface/60">
             <Activity className="h-8 w-8 text-volt animate-pulse" />
             <p className="mt-3 font-mono text-xs text-zinc-400">
-              Connecting to live match feed... It may take 1 minute for the first connection to establish. Please wait patiently.
-
+              Connecting to live match feed... It may take one minute for the first time. Please wait patiently.
             </p>
           </div>
         ) : (
           <div className="space-y-6">
             <ScoreboardHero match={match} balls={balls} wsStatus={wsStatus} />
+            <BatterStatsBar balls={balls} />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="lg:col-span-7">

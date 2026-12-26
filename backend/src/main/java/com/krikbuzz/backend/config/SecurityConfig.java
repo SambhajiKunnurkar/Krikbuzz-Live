@@ -35,7 +35,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/matches/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
                 .requestMatchers("/api/matches/*/predictions", "/api/matches/*/chat").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/matches/*/ask").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/matches/*/qa").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

@@ -7,7 +7,9 @@ import com.krikbuzz.backend.repository.MatchRepository;
 import com.krikbuzz.backend.websocket.MatchWebSocketHandler;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -31,6 +33,7 @@ public class BallSimulatorService {
     private final PredictionScoringService scoringService;
     private final GeminiCommentaryService commentaryService;
     private final Random random = new Random();
+    private final Map<String, CreaseState> creaseStates = new ConcurrentHashMap<>();
 
     private static final List<String> BATTERS = List.of(
         "R. Sharma", "V. Kohli", "S. Gill", "S. Iyer", "K.L. Rahul",
@@ -40,6 +43,12 @@ public class BallSimulatorService {
     private static final List<String> BOWLERS = List.of(
         "M. Starc", "P. Cummins", "J. Hazlewood", "A. Zampa", "G. Maxwell"
     );
+
+    private static class CreaseState {
+        int striker = 0;
+        int nonStriker = 1;
+        int nextBatter = 2;
+    }
 
     @Scheduled(fixedRate = 3000)
     @Transactional
@@ -54,6 +63,7 @@ public class BallSimulatorService {
         if (match.getWickets() >= MAX_WICKETS || match.getLegalBalls() >= MAX_OVERS * 6) {
             ballRepository.deleteByMatchId(matchId);
             ballRepository.flush();
+            creaseStates.put(matchId, new CreaseState());
             match.setCurrentInnings(1);
             match.setTotalRuns(0);
             match.setWickets(0);
@@ -66,11 +76,19 @@ public class BallSimulatorService {
             log.info("Reset match '{}' for a fresh live loop", matchId);
         }
 
+        CreaseState crease = creaseStates.computeIfAbsent(matchId, k -> {
+            CreaseState cs = new CreaseState();
+            cs.striker = Math.min(match.getWickets(), BATTERS.size() - 1);
+            cs.nonStriker = Math.min(match.getWickets() + 1, BATTERS.size() - 1);
+            cs.nextBatter = Math.min(match.getWickets() + 2, BATTERS.size() - 1);
+            return cs;
+        });
+
         int nextSeq = match.getLastSeq() + 1;
         int overNumber = match.getLegalBalls() / 6;
         int ballInOver = (match.getLegalBalls() % 6) + 1;
 
-        String batter = BATTERS.get(Math.min(match.getWickets(), BATTERS.size() - 1));
+        String batter = BATTERS.get(Math.min(crease.striker, BATTERS.size() - 1));
         String bowler = BOWLERS.get(overNumber % BOWLERS.size());
 
         int roll = random.nextInt(100);
@@ -122,7 +140,14 @@ public class BallSimulatorService {
         match.setTotalRuns(match.getTotalRuns() + runsScored + extras);
         if (wicket) {
             match.setWickets(match.getWickets() + 1);
+            crease.striker = Math.min(crease.nextBatter, BATTERS.size() - 1);
+            crease.nextBatter++;
+        } else if (runsScored % 2 == 1) {
+            int temp = crease.striker;
+            crease.striker = crease.nonStriker;
+            crease.nonStriker = temp;
         }
+
         if (legal) {
             match.setLegalBalls(match.getLegalBalls() + 1);
         }
@@ -140,6 +165,9 @@ public class BallSimulatorService {
         });
 
         if (legal && match.getLegalBalls() % 6 == 0) {
+            int temp = crease.striker;
+            crease.striker = crease.nonStriker;
+            crease.nonStriker = temp;
             scoringService.scoreOver(matchId, match.getCurrentInnings(), overNumber);
         }
 
