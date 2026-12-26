@@ -111,7 +111,7 @@ export default function App() {
           <div className="flex h-64 flex-col items-center justify-center rounded-3xl border border-pitch-border bg-pitch-surface/60">
             <Activity className="h-8 w-8 text-volt animate-pulse" />
             <p className="mt-3 font-mono text-xs text-zinc-400">
-              Connecting to live match feed... It may take one minute for the first time. Please wait patiently.
+              Connecting to live match feed... It may take one or two minutes for the first time. Please wait....
             </p>
           </div>
         ) : (

@@ -1,4 +1,4 @@
-# Krikbuzz Live — Real-Time AI Cricket Match Centre
+# Krikbuzz Live 
 
 A production-ready, full-stack real-time cricket match centre featuring a sequenced WebSocket ball feed with reconnect replay, over-locked fan predictions with auto-scoring, sliding-window rate-limited chat, AI moderation, async Gemini ball commentary, and SQL-grounded match Q&A.
 
@@ -8,7 +8,7 @@ Built for the **India AI Open — Round 2 (Full Stack Developer Build)**.
 
 ## Live Links & Demo Credentials
 
-- **Frontend (Netlify):** `[https://your-site.netlify.app](https://your-site.netlify.app)` *(replace with your live Netlify URL)*
+- **Frontend (Netlify):** `[https://krikbuzz-live-sam.netlify.app/](https://krikbuzz-live-sam.netlify.app/)` 
 - **Backend API (Render):** `[https://krikbuzz-live-qx90.onrender.com](https://krikbuzz-live-qx90.onrender.com)`
 - **WebSocket Endpoint:** `wss://[krikbuzz-live-qx90.onrender.com/ws?matchId=demo&since=0](https://krikbuzz-live-qx90.onrender.com/ws?matchId=demo&since=0)`
 - **Health Check:** `[https://krikbuzz-live-qx90.onrender.com/api/health](https://krikbuzz-live-qx90.onrender.com/api/health)`
